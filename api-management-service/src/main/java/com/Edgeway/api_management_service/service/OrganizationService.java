@@ -10,6 +10,7 @@ import com.Edgeway.api_management_service.entity.ManagementUser;
 import com.Edgeway.api_management_service.entity.Organization;
 import com.Edgeway.api_management_service.entity.OrganizationStatus;
 import com.Edgeway.api_management_service.entity.Role;
+import com.Edgeway.api_management_service.event.GatewayConfigurationEventService;
 import com.Edgeway.api_management_service.exception.ApiException;
 import com.Edgeway.api_management_service.repository.ManagementUserRepository;
 import com.Edgeway.api_management_service.repository.OrganizationRepository;
@@ -36,19 +37,22 @@ public class OrganizationService {
     private final PasswordEncoder passwordEncoder;
     private final TenantContext tenantContext;
     private final AuditService auditService;
+    private final GatewayConfigurationEventService configurationEventService;
 
     public OrganizationService(OrganizationRepository organizationRepository,
                                ManagementUserRepository managementUserRepository,
                                RoleRepository roleRepository,
                                PasswordEncoder passwordEncoder,
                                TenantContext tenantContext,
-                               AuditService auditService) {
+                               AuditService auditService,
+                               GatewayConfigurationEventService configurationEventService) {
         this.organizationRepository = organizationRepository;
         this.managementUserRepository = managementUserRepository;
         this.roleRepository = roleRepository;
         this.passwordEncoder = passwordEncoder;
         this.tenantContext = tenantContext;
         this.auditService = auditService;
+        this.configurationEventService = configurationEventService;
     }
 
     // ORGANIZATION SERVICE LOGIC
@@ -107,6 +111,9 @@ public class OrganizationService {
         auditService.record(organization, "UPDATE ORGANIZATION", "ORGANIZATION",
                 id.toString(), startedAt, "Organization name and slug UPDATED");
 
+        configurationEventService.publish("ORGANIZATION_UPDATED", organization.getId(),
+                null,null);
+
         return OrganizationResponse.from(organization);
     }
 
@@ -128,6 +135,9 @@ public class OrganizationService {
         auditService.record(organization,"CHANGE ORGANIZATION STATUS",
                 "ORGANIZATION", id.toString(), startedAt, "Status change to " + request.getStatus());
 
+        configurationEventService.publish("ORGANIZATION " + request.getStatus(), organization.getId(),
+                null, null);
+
         return OrganizationResponse.from(organization);
 
     }
@@ -142,8 +152,11 @@ public class OrganizationService {
         organization.setDeletedAt(LocalDateTime.now());
         organization.setUpdatedAt(LocalDateTime.now());
 
-        auditService.record(organization, "DELETE ORGANIZATION", "Organization",
+        auditService.record(organization, "ORGANIZATION_DELETED", "Organization",
                 id.toString(), startedAt,"Organization soft deleted");
+
+        configurationEventService.publish("ORGANIZATION_DELETED", organization.getId(),
+                null, null);
     }
 
     // Tenant ADMIN SERVICE LOGIC
